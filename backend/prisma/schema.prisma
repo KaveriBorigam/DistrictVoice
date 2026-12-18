@@ -1,0 +1,72 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CITIZEN
+  OFFICER
+  WORKER
+  ADMIN
+}
+
+enum Status {
+  PENDING
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED_PENDING_VERIFY
+  VERIFIED_CLOSED
+  REJECTED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model User {
+  id         Int         @id @default(autoincrement())
+  name       String
+  email      String      @unique
+  phone      String      @unique
+  password   String
+  role       Role        @default(CITIZEN)
+  department String?
+  mandal     String      @default("Nirmal")
+  createdAt  DateTime    @default(now())
+
+  submitted  Complaint[] @relation("CitizenComplaints")
+  assigned   Complaint[] @relation("WorkerComplaints")
+}
+
+model Complaint {
+  id           Int      @id @default(autoincrement())
+  trackingId   String   @unique
+  title        String
+  description  String
+  category     String
+  department   String
+  mandal       String
+  location     String
+  priority     Priority @default(MEDIUM)
+  status       Status   @default(PENDING)
+  beforeImage  String?
+  afterImage   String?
+  aiSuggestion String?
+  workerNotes  String?
+  officerNotes String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  citizenId    Int
+  citizen      User     @relation("CitizenComplaints", fields: [citizenId], references: [id])
+
+  workerId     Int?
+  worker       User?    @relation("WorkerComplaints", fields: [workerId], references: [id])
+}
