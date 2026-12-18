@@ -327,7 +327,6 @@ export default function App() {
   if (!user) {
     return (
       <div className="min-h-screen bg-slate-950 flex">
-        {/* Left Branding Panel (Desktop) */}
         <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-900 via-blue-950 to-slate-950 text-white p-12 flex-col justify-between relative overflow-hidden">
           <div className="absolute -top-24 -right-24 w-96 h-96 bg-blue-500/20 rounded-full blur-3xl" />
           <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-amber-400/10 rounded-full blur-3xl" />
@@ -361,7 +360,6 @@ export default function App() {
           <p className="relative text-xs text-blue-300/70">Collectorate Control Room: 1800-425-0011 • Emergency: 100 / 108</p>
         </div>
 
-        {/* Right Form Panel */}
         <div className="flex-1 flex items-center justify-center p-4 sm:p-8 bg-slate-50">
           <div className="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 p-6 sm:p-8">
             <div className="flex lg:hidden items-center gap-2 text-blue-900 mb-4">
@@ -498,7 +496,6 @@ export default function App() {
     );
   }
 
-  // Navigation items by role
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     ...(user.role === 'CITIZEN' ? [{ id: 'new', label: 'Submit Grievance', icon: FilePlus2 }] : []),
@@ -517,7 +514,6 @@ export default function App() {
     { label: 'Verified Closed', value: user.role === 'ADMIN' && analytics ? analytics.closed : roleStats.closed, icon: CheckCircle, color: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
   ];
 
-  // Reusable Complaint Card
   const renderComplaintCard = (c) => {
     const statusInfo = STATUS_META[c.status] || { label: c.status, cls: 'bg-slate-100 text-slate-700 border-slate-200' };
     return (
@@ -566,7 +562,6 @@ export default function App() {
           </div>
         )}
 
-        {/* Officer / Admin Assign */}
         {['OFFICER', 'ADMIN'].includes(user.role) && c.status === 'PENDING' && (
           <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
             <select
@@ -583,7 +578,6 @@ export default function App() {
           </div>
         )}
 
-        {/* Worker Actions */}
         {user.role === 'WORKER' && ['ASSIGNED', 'IN_PROGRESS'].includes(c.status) && (
           <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
             {c.status === 'ASSIGNED' && (
@@ -607,7 +601,6 @@ export default function App() {
           </div>
         )}
 
-        {/* Officer / Admin Verify */}
         {['OFFICER', 'ADMIN'].includes(user.role) && c.status === 'RESOLVED_PENDING_VERIFY' && (
           <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
             <button
@@ -628,7 +621,6 @@ export default function App() {
     );
   };
 
-  // ==================== MAIN AUTHENTICATED SHELL ====================
   return (
     <div className="min-h-screen bg-slate-50 flex">
       {/* Desktop Sidebar */}
@@ -744,10 +736,8 @@ export default function App() {
             </div>
           )}
 
-          {/* ==================== DASHBOARD TAB ==================== */}
           {activeTab === 'dashboard' && (
             <div className="space-y-6">
-              {/* Role-Aware KPI Grid */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {kpiCards.map((k) => {
                   const Icon = k.icon;
@@ -765,7 +755,6 @@ export default function App() {
                 })}
               </div>
 
-              {/* Citizen Quick Call-to-Action */}
               {user.role === 'CITIZEN' && (
                 <div className="bg-gradient-to-r from-blue-700 to-indigo-700 text-white rounded-2xl p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
@@ -781,7 +770,6 @@ export default function App() {
                 </div>
               )}
 
-              {/* Admin Charts */}
               {user.role === 'ADMIN' && analytics && analytics.total > 0 && (
                 <div className="grid md:grid-cols-2 gap-5">
                   <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm h-72">
@@ -810,7 +798,6 @@ export default function App() {
                 </div>
               )}
 
-              {/* Recent Activity */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="font-bold text-slate-900">Recent Grievances</h3>
@@ -838,7 +825,6 @@ export default function App() {
             </div>
           )}
 
-          {/* ==================== CITIZEN NEW GRIEVANCE TAB ==================== */}
           {activeTab === 'new' && user.role === 'CITIZEN' && (
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-7 max-w-3xl">
               <h3 className="text-lg font-bold text-slate-900">Register New Grievance</h3>
@@ -895,7 +881,6 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* UPGRADED DRAG & DROP PHOTO UPLOAD */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">Evidence Photo (JPG, PNG, WEBP — max 5 MB)</label>
                   {!photoPreview ? (
@@ -936,7 +921,6 @@ export default function App() {
                   />
                 </div>
 
-                {/* AI Check Button */}
                 <button
                   type="button"
                   onClick={checkAI}
@@ -971,7 +955,6 @@ export default function App() {
             </div>
           )}
 
-          {/* ==================== COMPLAINTS QUEUE TAB ==================== */}
           {activeTab === 'complaints' && (
             <div className="space-y-4">
               <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row gap-3">
@@ -1006,7 +989,6 @@ export default function App() {
             </div>
           )}
 
-          {/* ==================== ADMIN ANALYTICS TAB ==================== */}
           {activeTab === 'analytics' && user.role === 'ADMIN' && (
             <div className="space-y-5">
               {analytics && analytics.total > 0 ? (
@@ -1045,7 +1027,7 @@ export default function App() {
         </main>
       </div>
 
-      {/* ==================== FLOATING NIRMAL MITRA AI ==================== */}
+      {/* Floating Nirmal Mitra AI */}
       <div className="fixed bottom-5 right-5 z-50">
         {chatOpen ? (
           <div className="w-[330px] sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
