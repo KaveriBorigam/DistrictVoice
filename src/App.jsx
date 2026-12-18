@@ -1,1577 +1,1091 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  Building2, 
-  MapPin, 
-  AlertCircle, 
-  CheckCircle2, 
-  Clock, 
-  Truck, 
-  Users, 
-  ShieldCheck, 
-  BarChart3, 
-  Sparkles, 
-  MessageSquare, 
-  Search, 
-  Filter, 
-  Plus, 
-  ChevronRight, 
-  Send, 
-  RefreshCw, 
-  Layers, 
-  Check, 
-  X, 
-  Upload, 
-  PhoneCall, 
-  Activity, 
-  FileText, 
-  Calendar,
-  AlertTriangle,
-  Compass,
-  ArrowRight
-} from 'lucide-react';
-import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  Tooltip, 
-  ResponsiveContainer, 
-  PieChart, 
-  Pie, 
-  Cell, 
-  LineChart, 
-  Line, 
-  CartesianGrid 
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import API, { SERVER_URL } from './api';
+import {
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, CartesianGrid,
 } from 'recharts';
+import {
+  Shield, LogOut, Send, Sparkles, CheckCircle, AlertCircle,
+  MessageSquare, X, LayoutDashboard, FilePlus2, ListChecks,
+  UploadCloud, Trash2, Search, MapPin, Building2, Clock,
+  Menu, UserCheck, Eye, BarChart3, ChevronRight,
+} from 'lucide-react';
 
-// --- INITIAL MOCK DATA (Nirmal District, Telangana) ---
-const INITIAL_GRIEVANCES = [
-  {
-    id: "NML-2026-0841",
-    title: "Broken drinking water pipeline causing road flood",
-    description: "Main supply pipeline burst near Gandhi Chowk, Nirmal town. Clean water is spilling continuously on Mancherial road creating a sinkhole hazard.",
-    category: "Water Supply & Sanitation (RWS)",
-    mandal: "Nirmal Urban",
-    village: "Gandhi Chowk, Ward 7",
-    priority: "High",
-    status: "In Progress", // Submitted, Assigned, In Progress, Pending Verification, Resolved
-    submittedDate: "2026-10-30",
-    citizenName: "K. Rajeshwar Rao",
-    citizenPhone: "+91 98480 12345",
-    assignedOfficer: "S. Anjaneyulu (AEE, RWS)",
-    assignedWorker: "Mahesh Naik (Lineman)",
-    workerNotes: "Excavated leak site. Cast-iron coupling arrived from district store. Welding underway.",
-    beforePhoto: "https://images.unsplash.com/photo-1541888946425-d0fbb18f156b?w=600&auto=format&fit=crop&q=80",
-    afterPhoto: null,
-    coordinates: { lat: 19.0964, lng: 78.3438 },
-    aiConfidence: 94,
-    aiDuplicateRisk: "Low (12% similarity)"
-  },
-  {
-    id: "NML-2026-0792",
-    title: "TSSPDCL Transformer fire hazard and continuous sparks",
-    description: "33kV distribution box sparking in heavy winds near RGUKT Basar Road intersection, Bhainsa. Power cuts frequently and sparks fall on dried grass.",
-    category: "Electricity (TSSPDCL)",
-    mandal: "Bhainsa",
-    village: "Basar Cross Road, Bhainsa",
-    priority: "Critical",
-    status: "Pending Verification",
-    submittedDate: "2026-10-28",
-    citizenName: "Md. Farooq Ahmed",
-    citizenPhone: "+91 94401 54321",
-    assignedOfficer: "K. Venkatesh (DE, TSSPDCL)",
-    assignedWorker: "Ramesh Goud (Field Technician)",
-    workerNotes: "Replaced blown AB switch fuse and insulated tree branches clear of line. Safety test cleared.",
-    beforePhoto: "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=600&auto=format&fit=crop&q=80",
-    afterPhoto: "https://images.unsplash.com/photo-1544724569-5f546fd6f2b5?w=600&auto=format&fit=crop&q=80",
-    coordinates: { lat: 19.1001, lng: 77.9622 },
-    aiConfidence: 97,
-    aiDuplicateRisk: "None"
-  },
-  {
-    id: "NML-2026-0654",
-    title: "Deep potholes on Khanapur to Kaddam bridge stretch",
-    description: "Dangerous potholes spanning over 200m on NH bypass. Two two-wheeler skids observed yesterday night.",
-    category: "Roads & Buildings (R&B)",
-    mandal: "Khanapur",
-    village: "Kaddam Ghat Road",
-    priority: "High",
-    status: "Resolved",
-    submittedDate: "2026-10-22",
-    citizenName: "B. Sunitha Devi",
-    citizenPhone: "+91 91210 98765",
-    assignedOfficer: "P. Ravinder (EE, R&B)",
-    assignedWorker: "Ch. Laxman (Contract Foreman)",
-    workerNotes: "Cold mix asphalt patching and roller compaction completed over 220 meters.",
-    beforePhoto: "https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=600&auto=format&fit=crop&q=80",
-    afterPhoto: "https://images.unsplash.com/photo-1506521781263-d8422e82f27a?w=600&auto=format&fit=crop&q=80",
-    coordinates: { lat: 19.0345, lng: 78.6534 },
-    aiConfidence: 91,
-    aiDuplicateRisk: "None"
-  },
-  {
-    id: "NML-2026-0912",
-    title: "Uncollected municipal garbage pile near weekly Rythu Bazar",
-    description: "Bio-waste piled for past 4 days creating foul odor and stray cattle congestion in Mudhole main street.",
-    category: "Municipal Sanitation",
-    mandal: "Mudhole",
-    village: "Old Bus Stand, Mudhole",
-    priority: "Medium",
-    status: "Submitted",
-    submittedDate: "2026-11-01",
-    citizenName: "V. Sai Kumar",
-    citizenPhone: "+91 83329 11223",
-    assignedOfficer: "Unassigned",
-    assignedWorker: "Unassigned",
-    workerNotes: "",
-    beforePhoto: "https://images.unsplash.com/photo-1605600659908-0ef719419d41?w=600&auto=format&fit=crop&q=80",
-    afterPhoto: null,
-    coordinates: { lat: 18.9822, lng: 77.8921 },
-    aiConfidence: 89,
-    aiDuplicateRisk: "Possible Duplicate with NML-2026-0908 (78% match)"
-  },
-  {
-    id: "NML-2026-0933",
-    title: "Clogged drainage canal overflowing onto agricultural fields",
-    description: "Silt blockage in minor irrigation canal causing tail-end cotton fields to submerge near Mamda.",
-    category: "Irrigation & Agriculture",
-    mandal: "Mamda",
-    village: "Ponkal Revenue Shivar",
-    priority: "Medium",
-    status: "Assigned",
-    submittedDate: "2026-11-03",
-    citizenName: "G. Mallaiah",
-    citizenPhone: "+91 97010 44556",
-    assignedOfficer: "D. Srinivas (AEE, Irrigation)",
-    assignedWorker: "G. Gangadhar (Canal Inspector)",
-    workerNotes: "JCB excavator requested for desilting operation scheduled for tomorrow morning.",
-    beforePhoto: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=600&auto=format&fit=crop&q=80",
-    afterPhoto: null,
-    coordinates: { lat: 19.1234, lng: 78.4321 },
-    aiConfidence: 93,
-    aiDuplicateRisk: "Low"
-  }
-];
-
-const MANDALS_NIRMAL = [
-  "Nirmal Urban", "Nirmal Rural", "Bhainsa", "Khanapur", 
-  "Mudhole", "Mamda", "Kaddampeddur", "Dasturabad", 
-  "Laxmanchanda", "Sarangapur", "Soan", "Kubeer", "Tanur", "Basar"
-];
-
+const MANDALS = ['Nirmal', 'Basar', 'Bhainsa', 'Khanapur', 'Mudhole', 'Kaddam', 'Narsapur', 'Dilawarpur'];
 const DEPARTMENTS = [
-  "Water Supply & Sanitation (RWS)",
-  "Electricity (TSSPDCL)",
-  "Roads & Buildings (R&B)",
-  "Municipal Sanitation",
-  "Panchayat Raj & Rural Development",
-  "Irrigation & Agriculture",
-  "Revenue & Land Administration"
+  'Water Supply',
+  'Roads & Buildings (R&B)',
+  'TSSPDCL (Electricity)',
+  'Health & Sanitation',
+  'Medical & Health',
+  'Municipal Administration',
 ];
+const CHART_COLORS = ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'];
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_REGEX = /^[6-9]\d{9}$/;
 
-const FIELD_WORKERS = [
-  { id: "FW-1", name: "Mahesh Naik", dept: "Water Supply & Sanitation (RWS)", phone: "+91 98491 11221", activeTasks: 2 },
-  { id: "FW-2", name: "Ramesh Goud", dept: "Electricity (TSSPDCL)", phone: "+91 94402 33441", activeTasks: 1 },
-  { id: "FW-3", name: "Ch. Laxman", dept: "Roads & Buildings (R&B)", phone: "+91 91211 44552", activeTasks: 0 },
-  { id: "FW-4", name: "G. Gangadhar", dept: "Irrigation & Agriculture", phone: "+91 97012 88990", activeTasks: 1 },
-  { id: "FW-5", name: "M. Swamy", dept: "Municipal Sanitation", phone: "+91 83321 00998", activeTasks: 3 }
-];
+const STATUS_META = {
+  PENDING: { label: 'Pending', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+  ASSIGNED: { label: 'Assigned', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  IN_PROGRESS: { label: 'In Progress', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+  RESOLVED_PENDING_VERIFY: { label: 'Pending Verify', cls: 'bg-purple-50 text-purple-700 border-purple-200' },
+  VERIFIED_CLOSED: { label: 'Verified Closed', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  REJECTED: { label: 'Rejected', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+};
+
+const PRIORITY_META = {
+  LOW: 'bg-slate-100 text-slate-700',
+  MEDIUM: 'bg-sky-100 text-sky-700',
+  HIGH: 'bg-orange-100 text-orange-700',
+  CRITICAL: 'bg-rose-100 text-rose-700',
+};
 
 export default function App() {
-  // Navigation & Role State
-  const [activeRole, setActiveRole] = useState("citizen"); // citizen | officer | worker | admin
-  const [grievances, setGrievances] = useState(INITIAL_GRIEVANCES);
-  const [selectedGrievance, setSelectedGrievance] = useState(null);
-  const [filterMandal, setFilterMandal] = useState("All");
-  const [filterStatus, setFilterStatus] = useState("All");
-  const [searchQuery, setSearchQuery] = useState("");
-  
-  // Chatbot State (Nirmal Mitra AI)
-  const [isChatOpen, setIsChatOpen] = useState(false);
-  const [chatMessages, setChatMessages] = useState([
-    {
-      sender: "bot",
-      text: "Namaskaram! I am **Nirmal Mitra AI**, your digital grievance assistant for Nirmal District. You can check your complaint status, understand departmental contacts, or get help filing a grievance. How can I assist you today?"
+  const [user, setUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('dv_user') || 'null');
+    } catch {
+      return null;
     }
+  });
+
+  // Auth State
+  const [isLogin, setIsLogin] = useState(true);
+  const [authForm, setAuthForm] = useState({
+    name: '', email: '', phone: '', password: '',
+    role: 'CITIZEN', department: 'Water Supply', mandal: 'Basar',
+  });
+  const [authError, setAuthError] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+
+  // Navigation & UI
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [actionError, setActionError] = useState('');
+  const [toast, setToast] = useState('');
+
+  // Data
+  const [complaints, setComplaints] = useState([]);
+  const [workers, setWorkers] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
+  const [loadingData, setLoadingData] = useState(false);
+
+  // Citizen Form + Photo Upload
+  const [form, setForm] = useState({
+    title: '', description: '', mandal: 'Basar', location: '',
+    category: '', department: '', priority: 'MEDIUM',
+  });
+  const [photo, setPhoto] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [isDragging, setIsDragging] = useState(false);
+  const [aiResult, setAiResult] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [msg, setMsg] = useState({ type: '', text: '' });
+  const [submitting, setSubmitting] = useState(false);
+  const fileInputRef = useRef(null);
+
+  // Chatbot
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatInput, setChatInput] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatLog, setChatLog] = useState([
+    { from: 'ai', text: 'Namaskaram! I am Nirmal Mitra AI. Ask me about tracking IDs, filing complaints, or district helplines in English or Telugu.' },
   ]);
-  const [chatInput, setChatInput] = useState("");
 
-  // Citizen Submission Form State
-  const [newTitle, setNewTitle] = useState("");
-  const [newDesc, setNewDesc] = useState("");
-  const [newMandal, setNewMandal] = useState("Nirmal Urban");
-  const [newVillage, setNewVillage] = useState("");
-  const [newCategory, setNewCategory] = useState("");
-  const [newPriority, setNewPriority] = useState("Medium");
-  const [citizenName, setCitizenName] = useState("");
-  const [citizenPhone, setCitizenPhone] = useState("");
-  const [photoPreview, setPhotoPreview] = useState(null);
-  const [aiSuggestions, setAiSuggestions] = useState(null);
-  const [isAnalyzingAi, setIsAnalyzingAi] = useState(false);
-  const [trackingIdInput, setTrackingIdInput] = useState("");
-  const [trackedGrievance, setTrackedGrievance] = useState(null);
+  const showToast = (text) => {
+    setToast(text);
+    setTimeout(() => setToast(''), 3500);
+  };
 
-  // Field Worker proof submission modal state
-  const [workerModalGrievance, setWorkerModalGrievance] = useState(null);
-  const [workerWorkNotes, setWorkerWorkNotes] = useState("");
-  const [workerAfterPhoto, setWorkerAfterPhoto] = useState(null);
-
-  // Officer Verification modal state
-  const [verifyModalGrievance, setVerifyModalGrievance] = useState(null);
-  const [officerRejectionReason, setOfficerRejectionReason] = useState("");
-
-  // AI Categorizer trigger on typing description
-  useEffect(() => {
-    if (newDesc.trim().length > 12) {
-      setIsAnalyzingAi(true);
-      const timer = setTimeout(() => {
-        const text = (newTitle + " " + newDesc).toLowerCase();
-        let cat = "Panchayat Raj & Rural Development";
-        let prio = "Medium";
-        let dup = "No duplicate complaints detected in this mandal.";
-        let matchScore = 88;
-
-        if (text.includes("water") || text.includes("pipe") || text.includes("leak") || text.includes("borewell") || text.includes("drinking")) {
-          cat = "Water Supply & Sanitation (RWS)";
-          prio = text.includes("burst") || text.includes("overflow") ? "High" : "Medium";
-          matchScore = 95;
-        } else if (text.includes("wire") || text.includes("power") || text.includes("transformer") || text.includes("spark") || text.includes("current")) {
-          cat = "Electricity (TSSPDCL)";
-          prio = "Critical";
-          matchScore = 98;
-        } else if (text.includes("road") || text.includes("pothole") || text.includes("tar") || text.includes("bridge") || text.includes("highway")) {
-          cat = "Roads & Buildings (R&B)";
-          prio = "High";
-          matchScore = 91;
-        } else if (text.includes("garbage") || text.includes("drain") || text.includes("waste") || text.includes("smell") || text.includes("sanitation")) {
-          cat = "Municipal Sanitation";
-          prio = "Medium";
-          matchScore = 89;
-          if (text.includes("bazar") || text.includes("market")) {
-            dup = "Warning: Similar grievance NML-2026-0912 already reported in this mandal (72% text match).";
-          }
-        }
-
-        setAiSuggestions({
-          category: cat,
-          priority: prio,
-          confidence: matchScore,
-          duplicateNote: dup,
-          summary: `Identified domain issue requiring ${cat} intervention with estimated resolution SLA of ${prio === "Critical" ? "24 hours" : prio === "High" ? "48 hours" : "4 days"}.`
-        });
-        setNewCategory(cat);
-        setNewPriority(prio);
-        setIsAnalyzingAi(false);
-      }, 600);
-      return () => clearTimeout(timer);
-    } else {
-      setAiSuggestions(null);
+  const loadData = async () => {
+    if (!user) return;
+    setLoadingData(true);
+    setActionError('');
+    try {
+      const { data } = await API.get('/complaints');
+      setComplaints(data);
+      if (['OFFICER', 'ADMIN'].includes(user.role)) {
+        const [w, a] = await Promise.all([API.get('/users/workers'), API.get('/analytics')]);
+        setWorkers(w.data);
+        setAnalytics(a.data);
+      }
+    } catch (err) {
+      if (err.response?.status === 401) handleLogout();
+      else setActionError(err.response?.data?.error || 'Could not load dashboard data.');
+    } finally {
+      setLoadingData(false);
     }
-  }, [newDesc, newTitle]);
+  };
 
-  // Handle Citizen Submit
-  const handleCitizenSubmit = (e) => {
+  useEffect(() => {
+    loadData();
+    setActiveTab('dashboard');
+  }, [user]);
+
+  // Derived Role KPIs (works for ALL 4 roles)
+  const roleStats = useMemo(() => {
+    const total = complaints.length;
+    const pending = complaints.filter((c) => c.status === 'PENDING').length;
+    const inProgress = complaints.filter((c) => ['ASSIGNED', 'IN_PROGRESS', 'RESOLVED_PENDING_VERIFY'].includes(c.status)).length;
+    const closed = complaints.filter((c) => c.status === 'VERIFIED_CLOSED').length;
+    return { total, pending, inProgress, closed };
+  }, [complaints]);
+
+  const filteredComplaints = useMemo(() => {
+    return complaints.filter((c) => {
+      const matchStatus = statusFilter === 'ALL' || c.status === statusFilter;
+      const q = searchTerm.toLowerCase();
+      const matchSearch = !q ||
+        c.trackingId?.toLowerCase().includes(q) ||
+        c.title?.toLowerCase().includes(q) ||
+        c.mandal?.toLowerCase().includes(q) ||
+        c.department?.toLowerCase().includes(q);
+      return matchStatus && matchSearch;
+    });
+  }, [complaints, statusFilter, searchTerm]);
+
+  // -------------------- AUTH --------------------
+  const validateAuthForm = () => {
+    if (!isLogin) {
+      if (authForm.name.trim().length < 3) return 'Full name must be at least 3 characters.';
+      if (!PHONE_REGEX.test(authForm.phone.trim())) return 'Enter a valid 10-digit Indian mobile number (starts with 6-9).';
+    }
+    if (!EMAIL_REGEX.test(authForm.email.trim())) return 'Enter a valid email address.';
+    if (authForm.password.length < 6) return 'Password must be at least 6 characters.';
+    return '';
+  };
+
+  const handleAuth = async (e) => {
     e.preventDefault();
-    if (!newTitle || !newDesc || !newVillage || !citizenName) {
+    setAuthError('');
+    const err = validateAuthForm();
+    if (err) return setAuthError(err);
+    setAuthLoading(true);
+    try {
+      const { data } = await API.post(isLogin ? '/auth/login' : '/auth/register', authForm);
+      localStorage.setItem('dv_token', data.token);
+      localStorage.setItem('dv_user', JSON.stringify(data.user));
+      setUser(data.user);
+    } catch (error) {
+      setAuthError(error.response?.data?.error || 'Authentication failed. Check server connection.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('dv_token');
+    localStorage.removeItem('dv_user');
+    setUser(null);
+    setComplaints([]);
+    setAnalytics(null);
+  };
+
+  // -------------------- PHOTO UPLOAD HELPERS --------------------
+  const validateFile = (file) => {
+    if (!file) return '';
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/jpg'].includes(file.type)) {
+      return 'Only JPG, PNG, or WEBP images are allowed.';
+    }
+    if (file.size > 5 * 1024 * 1024) return 'Image size must be less than 5MB.';
+    return '';
+  };
+
+  const handlePhotoSelect = (file) => {
+    if (!file) return;
+    const err = validateFile(file);
+    if (err) {
+      setMsg({ type: 'error', text: err });
       return;
     }
-
-    const randomNum = Math.floor(1000 + Math.random() * 9000);
-    const newGrievance = {
-      id: `NML-2026-${randomNum}`,
-      title: newTitle,
-      description: newDesc,
-      category: newCategory || "Panchayat Raj & Rural Development",
-      mandal: newMandal,
-      village: newVillage,
-      priority: newPriority,
-      status: "Submitted",
-      submittedDate: new Date().toISOString().split("T")[0],
-      citizenName: citizenName,
-      citizenPhone: citizenPhone || "+91 99887 76655",
-      assignedOfficer: "Pending Triage",
-      assignedWorker: "Unassigned",
-      workerNotes: "",
-      beforePhoto: photoPreview || "https://images.unsplash.com/photo-1541888946425-d0fbb18f156b?w=600&auto=format&fit=crop&q=80",
-      afterPhoto: null,
-      coordinates: { lat: 19.0964, lng: 78.3438 },
-      aiConfidence: aiSuggestions ? aiSuggestions.confidence : 85,
-      aiDuplicateRisk: aiSuggestions ? aiSuggestions.duplicateNote : "None"
-    };
-
-    setGrievances([newGrievance, ...grievances]);
-    setTrackedGrievance(newGrievance);
-    // Reset Form
-    setNewTitle("");
-    setNewDesc("");
-    setNewVillage("");
-    setPhotoPreview(null);
-    setAiSuggestions(null);
+    setMsg({ type: '', text: '' });
+    setPhoto(file);
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+    setPhotoPreview(URL.createObjectURL(file));
   };
 
-  // Chatbot logic
-  const handleSendChat = () => {
-    if (!chatInput.trim()) return;
-    const userMsg = chatInput.trim();
-    const newHistory = [...chatMessages, { sender: "user", text: userMsg }];
-    setChatMessages(newHistory);
-    setChatInput("");
-
-    setTimeout(() => {
-      const lower = userMsg.toLowerCase();
-      let reply = "I understand you need assistance with civic issues in Nirmal District. Could you specify your Grievance ID or the Mandal area?";
-
-      if (lower.includes("status") || lower.includes("track")) {
-        const found = grievances.find(g => lower.includes(g.id.toLowerCase()));
-        if (found) {
-          reply = `Complaint **${found.id}** (${found.title}) is currently in **${found.status}** state. Assigned department: ${found.category}. Assigned worker: ${found.assignedWorker}.`;
-        } else {
-          reply = "To check your grievance status, please provide your 12-digit complaint ID (e.g., 'NML-2026-0841') or view it in the Tracking tab above.";
-        }
-      } else if (lower.includes("contact") || lower.includes("collector") || lower.includes("office") || lower.includes("helpline")) {
-        reply = "📞 **Nirmal District Collectorate Civic Helpline**: 08734-222123 | Toll Free: 1800-425-1110. Collectorate Complex, Mancherial Road, Nirmal. For electricity emergencies call 1912 (TSSPDCL).";
-      } else if (lower.includes("water") || lower.includes("pipeline") || lower.includes("rws")) {
-        reply = "For drinking water issues in rural mandals, Rural Water Supply (RWS) office is at Collectorate Complex. In urban wards, Nirmal Municipality engineers inspect daily between 9 AM and 11 AM.";
-      } else if (lower.includes("how") || lower.includes("file") || lower.includes("submit")) {
-        reply = "To register a grievance: 1. Click 'File Grievance' tab. 2. Select your Mandal and Village. 3. Enter issue description & upload a site photo. Our AI will automatically tag the department and prioritize it.";
-      } else if (lower.includes("telugu") || lower.includes("బాసర") || lower.includes("నిర్మల్")) {
-        reply = "నమస్కారం! నిర్మల్ జిల్లా ప్రజావాణి పోర్టల్ ద్వారా మీ సమస్యను నమోదు చేయవచ్చు. నీటి సరఫరా, విద్యుత్, రోడ్లు మరియు శానిటేషన్ సమస్యలను 48 గంటల్లోగా అధికారులు పరిష్కరిస్తారు.";
-      }
-
-      setChatMessages([...newHistory, { sender: "bot", text: reply }]);
-    }, 500);
+  const clearPhoto = () => {
+    setPhoto(null);
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+    setPhotoPreview('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // Filtered grievances for dashboard
-  const filteredGrievances = useMemo(() => {
-    return grievances.filter(g => {
-      const matchMandal = filterMandal === "All" || g.mandal === filterMandal;
-      const matchStatus = filterStatus === "All" || g.status === filterStatus;
-      const matchQuery = !searchQuery || 
-        g.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-        g.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        g.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        g.village.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchMandal && matchStatus && matchQuery;
-    });
-  }, [grievances, filterMandal, filterStatus, searchQuery]);
-
-  // Statistics calculation
-  const stats = useMemo(() => {
-    const total = grievances.length;
-    const resolved = grievances.filter(g => g.status === "Resolved").length;
-    const inProgress = grievances.filter(g => g.status === "In Progress" || g.status === "Assigned").length;
-    const pendingVerification = grievances.filter(g => g.status === "Pending Verification").length;
-    const critical = grievances.filter(g => g.priority === "Critical" && g.status !== "Resolved").length;
-    return {
-      total,
-      resolved,
-      inProgress,
-      pendingVerification,
-      critical,
-      resolutionRate: Math.round((resolved / (total || 1)) * 100)
-    };
-  }, [grievances]);
-
-  // Mock Photo selector helper
-  const handlePhotoUploadSim = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPhotoPreview(reader.result);
-      };
-      reader.readAsDataURL(file);
+  // -------------------- AI & COMPLAINT SUBMIT --------------------
+  const checkAI = async () => {
+    setMsg({ type: '', text: '' });
+    if (form.title.trim().length < 3 && form.description.trim().length < 5) {
+      return setMsg({ type: 'error', text: 'Enter a title or description before running AI check.' });
+    }
+    setAiLoading(true);
+    try {
+      const { data } = await API.post('/ai/recommend', {
+        title: form.title, description: form.description, mandal: form.mandal,
+      });
+      setAiResult(data);
+      setForm((prev) => ({ ...prev, category: data.category, department: data.department, priority: data.priority }));
+    } catch (err) {
+      setMsg({ type: 'error', text: err.response?.data?.error || 'AI check failed.' });
+    } finally {
+      setAiLoading(false);
     }
   };
 
-  return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans">
-      {/* Top Banner / Header */}
-      <header className="bg-slate-800/90 backdrop-blur border-b border-slate-700/80 sticky top-0 z-30 shadow-lg">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          {/* Logo & Region Identity */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-md shadow-emerald-500/20 text-white font-bold text-xl ring-2 ring-emerald-400/30">
-              DV
+  const submitComplaint = async (e) => {
+    e.preventDefault();
+    setMsg({ type: '', text: '' });
+    if (form.title.trim().length < 5) return setMsg({ type: 'error', text: 'Title must be at least 5 characters.' });
+    if (form.description.trim().length < 10) return setMsg({ type: 'error', text: 'Description must be at least 10 characters.' });
+    if (form.location.trim().length < 3) return setMsg({ type: 'error', text: 'Location/landmark must be at least 3 characters.' });
+
+    const fd = new FormData();
+    Object.entries(form).forEach(([k, v]) => fd.append(k, v));
+    if (photo) fd.append('photo', photo);
+
+    setSubmitting(true);
+    try {
+      const { data } = await API.post('/complaints', fd);
+      setMsg({ type: 'success', text: `Grievance submitted! Tracking ID: ${data.complaint.trackingId}` });
+      setForm({ title: '', description: '', mandal: user.mandal || 'Basar', location: '', category: '', department: '', priority: 'MEDIUM' });
+      clearPhoto();
+      setAiResult(null);
+      await loadData();
+      showToast(`Created ${data.complaint.trackingId}`);
+    } catch (err) {
+      setMsg({ type: 'error', text: err.response?.data?.error || 'Submission failed.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // -------------------- WORKFLOW ACTIONS --------------------
+  const assignWorker = async (id, workerId) => {
+    if (!workerId) return;
+    setActionError('');
+    try {
+      await API.patch(`/complaints/${id}/assign`, { workerId });
+      showToast('Worker assigned successfully');
+      loadData();
+    } catch (err) {
+      setActionError(err.response?.data?.error || 'Could not assign worker.');
+    }
+  };
+
+  const updateProgress = async (id, status, notes, file) => {
+    setActionError('');
+    if (status === 'RESOLVED_PENDING_VERIFY') {
+      if (!file) return setActionError('Upload a proof photo before marking resolved.');
+      const err = validateFile(file);
+      if (err) return setActionError(err);
+    }
+    const fd = new FormData();
+    fd.append('status', status);
+    fd.append('workerNotes', notes);
+    if (file) fd.append('afterPhoto', file);
+    try {
+      await API.patch(`/complaints/${id}/progress`, fd);
+      showToast(status === 'IN_PROGRESS' ? 'Marked In Progress' : 'Proof uploaded & sent for verification');
+      loadData();
+    } catch (err) {
+      setActionError(err.response?.data?.error || 'Failed to update progress.');
+    }
+  };
+
+  const verifyComplaint = async (id, status, notes) => {
+    setActionError('');
+    try {
+      await API.patch(`/complaints/${id}/verify`, { status, officerNotes: notes });
+      showToast(status === 'VERIFIED_CLOSED' ? 'Grievance verified & closed' : 'Grievance rejected for rework');
+      loadData();
+    } catch (err) {
+      setActionError(err.response?.data?.error || 'Verification failed.');
+    }
+  };
+
+  // -------------------- CHATBOT --------------------
+  const sendChat = async (e) => {
+    e.preventDefault();
+    if (!chatInput.trim() || chatLoading) return;
+    const text = chatInput.trim();
+    const history = chatLog;
+    setChatLog((prev) => [...prev, { from: 'user', text }]);
+    setChatInput('');
+    setChatLoading(true);
+    try {
+      const { data } = await API.post('/ai/chat', { message: text, history });
+      setChatLog((prev) => [...prev, { from: 'ai', text: data.reply }]);
+    } catch {
+      setChatLog((prev) => [...prev, { from: 'ai', text: 'Connection error. Please try again.' }]);
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  // ==================== AUTH SCREEN ====================
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex">
+        {/* Left Branding Panel (Desktop) */}
+        <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-900 via-blue-950 to-slate-950 text-white p-12 flex-col justify-between relative overflow-hidden">
+          <div className="absolute -top-24 -right-24 w-96 h-96 bg-blue-500/20 rounded-full blur-3xl" />
+          <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-amber-400/10 rounded-full blur-3xl" />
+          <div className="relative flex items-center gap-3">
+            <div className="p-2.5 bg-amber-400/20 border border-amber-400/30 rounded-xl">
+              <Shield className="w-7 h-7 text-amber-300" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-bold text-lg tracking-tight text-white flex items-center gap-1.5">
-                  DISTRICT VOICE
-                  <span className="text-xs bg-emerald-500/20 text-emerald-300 font-semibold px-2 py-0.5 rounded-full border border-emerald-500/30">
-                    Nirmal District, TG
-                  </span>
-                </h1>
-              </div>
-              <p className="text-xs text-slate-400">
-                Citizen Grievance Redressal & Field Accountability Engine • Govt of Telangana
-              </p>
+              <h1 className="text-xl font-bold tracking-tight">DISTRICT VOICE</h1>
+              <p className="text-xs text-blue-200">Nirmal District • Telangana</p>
             </div>
           </div>
 
-          {/* Role Switcher Toolbar */}
-          <div className="flex items-center bg-slate-950/70 p-1 rounded-xl border border-slate-700/70">
-            <span className="text-xs font-medium text-slate-400 px-2 flex items-center gap-1">
-              <Users className="w-3.5 h-3.5" /> Role:
-            </span>
-            <div className="flex gap-1">
-              {[
-                { id: "citizen", label: "Citizen", icon: Users },
-                { id: "officer", label: "Dept Officer", icon: ShieldCheck },
-                { id: "worker", label: "Field Worker", icon: Truck },
-                { id: "admin", label: "District Admin", icon: BarChart3 }
-              ].map(role => {
-                const Icon = role.icon;
-                const isActive = activeRole === role.id;
-                return (
-                  <button
-                    key={role.id}
-                    onClick={() => setActiveRole(role.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
-                      isActive 
-                        ? "bg-emerald-600 text-white shadow-sm shadow-emerald-600/50" 
-                        : "text-slate-300 hover:text-white hover:bg-slate-800"
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{role.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6">
-        {/* ============================================================== */}
-        {/* ROLE 1: CITIZEN VIEW                                          */}
-        {/* ============================================================== */}
-        {activeRole === "citizen" && (
-          <div className="space-y-6">
-            {/* Citizen Welcome Card */}
-            <div className="bg-gradient-to-r from-emerald-900/40 via-teal-900/20 to-slate-800 border border-emerald-500/30 rounded-2xl p-5 shadow-xl relative overflow-hidden">
-              <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                    Nirmal Prajavani • Citizen Portal
-                  </h2>
-                  <p className="text-sm text-slate-300 mt-1 max-w-2xl">
-                    Report municipal, electricity, rural water or road infrastructure issues directly to Nirmal District authorities. Our AI automatically classifies, tags priority, and checks for duplication.
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="bg-slate-900/80 px-3 py-2 rounded-xl border border-slate-700 text-xs text-slate-300">
-                    <span className="block text-slate-400 text-[10px] uppercase tracking-wider font-semibold">Active SLAs</span>
-                    <span className="font-semibold text-emerald-400">92.4% Resolved on time</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Grievance Submission Form */}
-              <div className="lg:col-span-7 bg-slate-800/90 border border-slate-700/80 rounded-2xl p-6 shadow-xl">
-                <div className="flex items-center justify-between border-b border-slate-700/80 pb-4 mb-5">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
-                      <Plus className="w-5 h-5" />
-                    </div>
-                    <h3 className="font-semibold text-white text-base">File a New Grievance</h3>
-                  </div>
-                  <span className="text-xs text-slate-400 bg-slate-900 px-2.5 py-1 rounded-md border border-slate-700">
-                    Step 1 of 1 • Fast Filing
-                  </span>
-                </div>
-
-                <form onSubmit={handleCitizenSubmit} className="space-y-4">
-                  {/* Title */}
-                  <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1">
-                      Issue Summary / Headline *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g., Leaking drinking water pipeline near Market Road"
-                      value={newTitle}
-                      onChange={(e) => setNewTitle(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                  </div>
-
-                  {/* Description with AI Assistant trigger */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-medium text-slate-300">
-                        Detailed Description *
-                      </label>
-                      <span className="text-[11px] text-emerald-400 flex items-center gap-1 font-medium">
-                        <Sparkles className="w-3 h-3 animate-spin text-emerald-400" /> AI Auto-Categorization Active
-                      </span>
-                    </div>
-                    <textarea
-                      required
-                      rows={3}
-                      placeholder="Describe the issue, landmark, hazard level, or since when it has been occurring..."
-                      value={newDesc}
-                      onChange={(e) => setNewDesc(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
-                    />
-                  </div>
-
-                  {/* AI Recommendation Badge (Dynamic) */}
-                  {isAnalyzingAi && (
-                    <div className="p-3 bg-emerald-950/40 border border-emerald-500/30 rounded-xl flex items-center gap-2 text-xs text-emerald-300 animate-pulse">
-                      <Sparkles className="w-4 h-4 text-emerald-400" />
-                      Analyzing natural language keywords & matching Nirmal departmental mandates...
-                    </div>
-                  )}
-
-                  {aiSuggestions && !isAnalyzingAi && (
-                    <div className="bg-slate-900/90 border border-emerald-500/40 rounded-xl p-3.5 space-y-2 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-emerald-400 font-semibold flex items-center gap-1">
-                          <Sparkles className="w-3.5 h-3.5" /> AI Recommendation Engine
-                        </span>
-                        <span className="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded text-[10px] font-bold">
-                          {aiSuggestions.confidence}% Confidence
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2 text-slate-300">
-                        <div>
-                          <span className="text-slate-400 block text-[10px]">Suggested Dept:</span>
-                          <span className="font-semibold text-slate-100">{aiSuggestions.category}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block text-[10px]">Recommended Priority:</span>
-                          <span className={`font-semibold ${aiSuggestions.priority === 'Critical' ? 'text-red-400' : 'text-amber-400'}`}>
-                            {aiSuggestions.priority}
-                          </span>
-                        </div>
-                      </div>
-                      <p className="text-[11px] text-slate-400 border-t border-slate-800 pt-1.5">
-                        {aiSuggestions.duplicateNote}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Mandal & Village Selection */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-300 mb-1">
-                        Mandal (Nirmal District) *
-                      </label>
-                      <select
-                        value={newMandal}
-                        onChange={(e) => setNewMandal(e.target.value)}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      >
-                        {MANDALS_NIRMAL.map(m => (
-                          <option key={m} value={m}>{m}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-slate-300 mb-1">
-                        Village / Ward / Landmark *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g., Ward 4 or RGUKT Gate"
-                        value={newVillage}
-                        onChange={(e) => setNewVillage(e.target.value)}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Citizen Contact Details */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-300 mb-1">
-                        Your Full Name *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g., K. Suresh"
-                        value={citizenName}
-                        onChange={(e) => setCitizenName(e.target.value)}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-slate-300 mb-1">
-                        Mobile Number (For SMS updates) *
-                      </label>
-                      <input
-                        type="tel"
-                        required
-                        placeholder="e.g., 9848012345"
-                        value={citizenPhone}
-                        onChange={(e) => setCitizenPhone(e.target.value)}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Photo Upload Attachment */}
-                  <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1">
-                      Upload Site Photo (Geo-tagged evidence)
-                    </label>
-                    <div className="flex items-center gap-3">
-                      <label className="cursor-pointer bg-slate-900 hover:bg-slate-750 border border-dashed border-slate-600 rounded-xl px-4 py-3 flex items-center justify-center gap-2 text-xs text-slate-300 hover:text-white transition w-full">
-                        <Upload className="w-4 h-4 text-emerald-400" />
-                        <span>{photoPreview ? "Change Photo" : "Upload Image or Take Photo"}</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={handlePhotoUploadSim}
-                        />
-                      </label>
-                    </div>
-                    {photoPreview && (
-                      <div className="mt-2 relative w-24 h-24 rounded-lg overflow-hidden border border-emerald-500/40">
-                        <img src={photoPreview} alt="Preview" className="w-full h-full object-cover" />
-                        <button
-                          type="button"
-                          onClick={() => setPhotoPreview(null)}
-                          className="absolute top-1 right-1 bg-red-600/80 p-0.5 rounded-full text-white hover:bg-red-700"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-3 rounded-xl shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-2 text-sm mt-2"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    Submit Grievance to Nirmal District Portal
-                  </button>
-                </form>
-              </div>
-
-              {/* Citizen Tracking & Status Timeline */}
-              <div className="lg:col-span-5 space-y-5">
-                {/* Track Grievance Widget */}
-                <div className="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-5 shadow-xl">
-                  <h3 className="font-semibold text-white text-sm mb-3 flex items-center gap-2">
-                    <Search className="w-4 h-4 text-emerald-400" /> Track Grievance Status
-                  </h3>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="e.g., NML-2026-0841"
-                      value={trackingIdInput}
-                      onChange={(e) => setTrackingIdInput(e.target.value)}
-                      className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs flex-1 text-slate-200 uppercase"
-                    />
-                    <button
-                      onClick={() => {
-                        const found = grievances.find(g => g.id.toLowerCase() === trackingIdInput.trim().toLowerCase());
-                        if (found) {
-                          setTrackedGrievance(found);
-                        }
-                      }}
-                      className="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-xl text-xs font-medium"
-                    >
-                      Track
-                    </button>
-                  </div>
-
-                  {/* Active Tracked Grievance Details */}
-                  {trackedGrievance ? (
-                    <div className="mt-4 bg-slate-900/90 rounded-xl p-4 border border-slate-700/80 space-y-3">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <span className="text-[11px] font-mono text-emerald-400">{trackedGrievance.id}</span>
-                          <h4 className="text-sm font-semibold text-slate-100">{trackedGrievance.title}</h4>
-                          <p className="text-xs text-slate-400 mt-0.5">{trackedGrievance.village}, {trackedGrievance.mandal}</p>
-                        </div>
-                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${
-                          trackedGrievance.status === 'Resolved' 
-                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' 
-                            : trackedGrievance.status === 'Pending Verification'
-                            ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
-                            : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                        }`}>
-                          {trackedGrievance.status}
-                        </span>
-                      </div>
-
-                      {/* Interactive Stepper */}
-                      <div className="py-2">
-                        <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
-                          <span>Workflow Timeline</span>
-                          <span className="text-emerald-400 font-medium">Assigned to: {trackedGrievance.assignedWorker}</span>
-                        </div>
-                        <div className="relative flex items-center justify-between w-full pt-3">
-                          <div className="absolute top-5 left-2 right-2 h-0.5 bg-slate-700 z-0"></div>
-                          {[
-                            { step: "Submitted", done: true },
-                            { step: "Assigned", done: trackedGrievance.status !== "Submitted" },
-                            { step: "In Progress", done: ["In Progress", "Pending Verification", "Resolved"].includes(trackedGrievance.status) },
-                            { step: "Resolved", done: trackedGrievance.status === "Resolved" }
-                          ].map((s, idx) => (
-                            <div key={idx} className="relative z-10 flex flex-col items-center">
-                              <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                                s.done ? 'bg-emerald-500 text-slate-900 shadow-md shadow-emerald-500/40' : 'bg-slate-700 text-slate-400'
-                              }`}>
-                                {s.done ? "✓" : idx + 1}
-                              </div>
-                              <span className="text-[10px] text-slate-400 mt-1">{s.step}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {trackedGrievance.workerNotes && (
-                        <div className="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-xs">
-                          <span className="text-slate-400 block text-[10px] font-medium">Field Worker Status Update:</span>
-                          <p className="text-slate-200 italic mt-0.5">"{trackedGrievance.workerNotes}"</p>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="mt-3 text-xs text-slate-400 text-center py-4 border border-dashed border-slate-700/60 rounded-xl">
-                      Select or search a complaint above or click one from recent filings below.
-                    </div>
-                  )}
-                </div>
-
-                {/* Recent Complaints from your Mandal */}
-                <div className="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-5 shadow-xl">
-                  <h3 className="font-semibold text-white text-sm mb-3">Recently Reported in Nirmal</h3>
-                  <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
-                    {grievances.slice(0, 4).map(g => (
-                      <div
-                        key={g.id}
-                        onClick={() => {
-                          setTrackedGrievance(g);
-                          setTrackingIdInput(g.id);
-                        }}
-                        className="p-2.5 bg-slate-900/70 hover:bg-slate-900 rounded-xl border border-slate-800 hover:border-slate-700 cursor-pointer transition flex items-center justify-between"
-                      >
-                        <div className="truncate pr-2">
-                          <p className="text-xs font-medium text-slate-200 truncate">{g.title}</p>
-                          <span className="text-[10px] text-slate-400">{g.mandal} • {g.submittedDate}</span>
-                        </div>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
-                          {g.status}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ============================================================== */}
-        {/* ROLE 2: DEPARTMENT OFFICER VIEW                                */}
-        {/* ============================================================== */}
-        {activeRole === "officer" && (
-          <div className="space-y-6">
-            {/* Officer Header Info */}
-            <div className="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-5 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-emerald-400" />
-                  <h2 className="text-lg font-bold text-white">Department Officer Portal • Nirmal Division</h2>
-                </div>
-                <p className="text-xs text-slate-400 mt-1">
-                  Responsible Officer: <span className="text-slate-200 font-medium">S. Anjaneyulu (AEE, RWS / Municipal Triage Officer)</span>
-                </p>
-              </div>
-
-              {/* Triage Summary Badges */}
-              <div className="flex items-center gap-2">
-                <span className="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs px-3 py-1.5 rounded-xl font-medium">
-                  {grievances.filter(g => g.status === 'Submitted').length} Pending Triage
-                </span>
-                <span className="bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs px-3 py-1.5 rounded-xl font-medium">
-                  {grievances.filter(g => g.status === 'Pending Verification').length} Awaiting Verification
-                </span>
-              </div>
-            </div>
-
-            {/* Filter and Control Bar */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-800/60 p-3 rounded-2xl border border-slate-700/60">
-              <div className="relative md:col-span-2">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-                <input
-                  type="text"
-                  placeholder="Search by ID, keyword, or village..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-200"
-                />
-              </div>
-
-              <select
-                value={filterMandal}
-                onChange={(e) => setFilterMandal(e.target.value)}
-                className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200"
-              >
-                <option value="All">All Mandals</option>
-                {MANDALS_NIRMAL.map(m => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-              </select>
-
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200"
-              >
-                <option value="All">All Statuses</option>
-                <option value="Submitted">Submitted (Needs Assignment)</option>
-                <option value="Assigned">Assigned</option>
-                <option value="In Progress">In Progress</option>
-                <option value="Pending Verification">Pending Verification</option>
-                <option value="Resolved">Resolved</option>
-              </select>
-            </div>
-
-            {/* Grievance Management Table */}
-            <div className="bg-slate-800/90 border border-slate-700/80 rounded-2xl overflow-hidden shadow-xl">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-slate-300">
-                  <thead className="bg-slate-900/80 text-slate-400 uppercase text-[10px] tracking-wider border-b border-slate-700">
-                    <tr>
-                      <th className="py-3 px-4">Grievance ID & Title</th>
-                      <th className="py-3 px-4">Mandal & Location</th>
-                      <th className="py-3 px-4">AI Triage / Priority</th>
-                      <th className="py-3 px-4">Assigned Worker</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-700/60">
-                    {filteredGrievances.map((g) => (
-                      <tr key={g.id} className="hover:bg-slate-750/50 transition">
-                        <td className="py-3 px-4">
-                          <span className="font-mono text-[11px] text-emerald-400 font-semibold">{g.id}</span>
-                          <p className="font-medium text-slate-100 max-w-xs truncate">{g.title}</p>
-                          <span className="text-[10px] text-slate-400">{g.category}</span>
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="font-medium text-slate-200">{g.mandal}</div>
-                          <div className="text-[10px] text-slate-400">{g.village}</div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-1.5">
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                              g.priority === 'Critical' ? 'bg-red-500/20 text-red-300 border border-red-500/30' :
-                              g.priority === 'High' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
-                              'bg-blue-500/20 text-blue-300 border border-blue-500/30'
-                            }`}>
-                              {g.priority}
-                            </span>
-                            <span className="text-[10px] text-emerald-400 font-medium">
-                              ★ {g.aiConfidence}% AI
-                            </span>
-                          </div>
-                          {g.aiDuplicateRisk && g.aiDuplicateRisk.includes("Similar") && (
-                            <span className="text-[9px] text-red-400 block mt-0.5">⚠️ Duplicate flagged</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4">
-                          {g.assignedWorker !== "Unassigned" ? (
-                            <div className="flex items-center gap-1.5">
-                              <Truck className="w-3.5 h-3.5 text-slate-400" />
-                              <span className="text-slate-200 font-medium">{g.assignedWorker}</span>
-                            </div>
-                          ) : (
-                            <select
-                              onChange={(e) => {
-                                const selectedWorkerName = e.target.value;
-                                if (!selectedWorkerName) return;
-                                setGrievances(prev => prev.map(item => {
-                                  if (item.id === g.id) {
-                                    return {
-                                      ...item,
-                                      assignedWorker: selectedWorkerName,
-                                      status: "Assigned"
-                                    };
-                                  }
-                                  return item;
-                                }));
-                              }}
-                              className="bg-slate-900 border border-emerald-500/50 text-emerald-300 rounded px-2 py-1 text-[11px] focus:outline-none"
-                              defaultValue=""
-                            >
-                              <option value="" disabled>Assign Worker</option>
-                              {FIELD_WORKERS.map(w => (
-                                <option key={w.id} value={w.name}>{w.name} ({w.activeTasks} tasks)</option>
-                              ))}
-                            </select>
-                          )}
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
-                            g.status === 'Resolved' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
-                            g.status === 'Pending Verification' ? 'bg-purple-500/20 text-purple-300 border-purple-500/40 animate-pulse' :
-                            g.status === 'In Progress' ? 'bg-blue-500/20 text-blue-300 border-blue-500/40' :
-                            'bg-slate-700/60 text-slate-300 border-slate-600'
-                          }`}>
-                            {g.status}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          {g.status === "Pending Verification" ? (
-                            <button
-                              onClick={() => setVerifyModalGrievance(g)}
-                              className="bg-purple-600 hover:bg-purple-500 text-white px-2.5 py-1 rounded-lg text-xs font-semibold shadow-md flex items-center gap-1 ml-auto"
-                            >
-                              <ShieldCheck className="w-3.5 h-3.5" />
-                              Verify Work
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => setSelectedGrievance(g)}
-                              className="text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-700 px-2.5 py-1 rounded-lg text-xs border border-slate-700"
-                            >
-                              Details
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ============================================================== */}
-        {/* ROLE 3: FIELD WORKER VIEW                                     */}
-        {/* ============================================================== */}
-        {activeRole === "worker" && (
-          <div className="space-y-6">
-            {/* Field Worker Header */}
-            <div className="bg-gradient-to-r from-blue-900/30 to-slate-800 border border-blue-500/30 rounded-2xl p-5 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-xl bg-blue-500/20 border border-blue-500/40 text-blue-400 flex items-center justify-center font-bold">
-                  <Truck className="w-6 h-6" />
-                </div>
-                <div>
-                  <h2 className="text-base font-bold text-white">Field Task Dispatch • Nirmal Circle</h2>
-                  <p className="text-xs text-slate-300">
-                    Logged in as: <span className="font-semibold text-blue-300">Mahesh Naik</span> (Water Works Lineman) • Vehicle ID: AP-01-T-4421
-                  </p>
-                </div>
-              </div>
-
-              <div className="bg-slate-900/80 px-3 py-2 rounded-xl border border-slate-700 text-xs text-slate-300">
-                <span className="text-[10px] text-slate-400 uppercase tracking-wide block">Assigned Queue</span>
-                <span className="font-bold text-emerald-400">
-                  {grievances.filter(g => g.assignedWorker.includes("Mahesh") || g.status === "Assigned" || g.status === "In Progress").length} Tasks
-                </span>
-              </div>
-            </div>
-
-            {/* Task Cards Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {grievances
-                .filter(g => g.status !== "Resolved")
-                .map((g) => (
-                  <div 
-                    key={g.id} 
-                    className="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-5 shadow-xl flex flex-col justify-between hover:border-slate-600 transition"
-                  >
-                    <div>
-                      {/* Top Badges */}
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="font-mono text-xs text-emerald-400 font-semibold">{g.id}</span>
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          g.priority === "Critical" ? "bg-red-500/20 text-red-300 border border-red-500/30" : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                        }`}>
-                          {g.priority} Priority
-                        </span>
-                      </div>
-
-                      <h3 className="font-semibold text-white text-sm leading-tight mb-2">{g.title}</h3>
-                      <p className="text-xs text-slate-300 mb-3 line-clamp-2">{g.description}</p>
-
-                      {/* Location & Citizen contact */}
-                      <div className="space-y-1.5 text-xs text-slate-400 bg-slate-900/80 p-3 rounded-xl border border-slate-800 mb-4">
-                        <div className="flex items-center gap-1.5 text-slate-300">
-                          <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                          <span className="font-medium truncate">{g.village}, {g.mandal}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span>Citizen: {g.citizenName} ({g.citizenPhone})</span>
-                        </div>
-                      </div>
-
-                      {/* Before Evidence Thumbnail */}
-                      {g.beforePhoto && (
-                        <div className="mb-4">
-                          <span className="text-[10px] text-slate-400 uppercase tracking-wider block mb-1">Citizen Reported Photo:</span>
-                          <div className="h-28 rounded-xl overflow-hidden border border-slate-700">
-                            <img src={g.beforePhoto} alt="Site" className="w-full h-full object-cover" />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div className="space-y-2 pt-2 border-t border-slate-700/80">
-                      <div className="flex items-center gap-2">
-                        {g.status === "Assigned" && (
-                          <button
-                            onClick={() => {
-                              setGrievances(prev => prev.map(item => item.id === g.id ? { ...item, status: "In Progress" } : item));
-                            }}
-                            className="flex-1 bg-blue-600 hover:bg-blue-500 text-white py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition"
-                          >
-                            <Truck className="w-3.5 h-3.5" /> Start Trip / In Progress
-                          </button>
-                        )}
-
-                        {g.status === "In Progress" && (
-                          <button
-                            onClick={() => {
-                              setWorkerModalGrievance(g);
-                              setWorkerWorkNotes("");
-                              setWorkerAfterPhoto(null);
-                            }}
-                            className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition"
-                          >
-                            <Upload className="w-3.5 h-3.5" /> Upload Resolution Proof
-                          </button>
-                        )}
-
-                        {g.status === "Pending Verification" && (
-                          <div className="w-full text-center py-2 bg-purple-500/10 border border-purple-500/30 rounded-xl text-xs text-purple-300 font-medium">
-                            Awaiting Officer Sign-off
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-            </div>
-          </div>
-        )}
-
-        {/* ============================================================== */}
-        {/* ROLE 4: DISTRICT ADMINISTRATOR VIEW                            */}
-        {/* ============================================================== */}
-        {activeRole === "admin" && (
-          <div className="space-y-6">
-            {/* Collectorate KPI Bar */}
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-              {[
-                { label: "Total Registered", val: stats.total, color: "text-white", bg: "bg-slate-800" },
-                { label: "Resolved Grievances", val: stats.resolved, color: "text-emerald-400", bg: "bg-emerald-950/20" },
-                { label: "Active in Field", val: stats.inProgress, color: "text-blue-400", bg: "bg-blue-950/20" },
-                { label: "Pending Verification", val: stats.pendingVerification, color: "text-purple-400", bg: "bg-purple-950/20" },
-                { label: "Resolution SLA Rate", val: `${stats.resolutionRate}%`, color: "text-teal-400", bg: "bg-teal-950/20" }
-              ].map((kpi, idx) => (
-                <div key={idx} className={`${kpi.bg} border border-slate-700/80 p-4 rounded-2xl shadow-lg`}>
-                  <p className="text-[11px] text-slate-400 font-medium uppercase tracking-wider">{kpi.label}</p>
-                  <p className={`text-2xl font-bold mt-1 ${kpi.color}`}>{kpi.val}</p>
+          <div className="relative space-y-6">
+            <h2 className="text-4xl font-bold leading-tight">
+              Transparent Citizen Grievance & Resolution Portal
+            </h2>
+            <p className="text-blue-200 text-sm leading-relaxed max-w-md">
+              Report local civic issues with photo evidence, get AI-powered department routing, track field workers in real time, and verify resolutions.
+            </p>
+            <div className="grid grid-cols-2 gap-3 max-w-md pt-2">
+              {['Photo Evidence Upload', 'AI Auto-Categorization', 'Role-Based Dashboards', 'Nirmal Mitra AI Chat'].map((item) => (
+                <div key={item} className="bg-white/5 border border-white/10 rounded-xl p-3 text-xs text-blue-100 flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>{item}</span>
                 </div>
               ))}
             </div>
-
-            {/* Analytics & Geographic Visualizer */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Mandal Hotspot Distribution Chart */}
-              <div className="lg:col-span-7 bg-slate-800/90 border border-slate-700/80 rounded-2xl p-5 shadow-xl">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h3 className="font-semibold text-white text-sm">Mandal-wise Complaint Volume</h3>
-                    <p className="text-xs text-slate-400">Grievances distribution across Nirmal District administrative mandals</p>
-                  </div>
-                  <span className="text-xs text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
-                    Live Telemetry
-                  </span>
-                </div>
-                <div className="h-64 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={[
-                        { mandal: "Nirmal", count: 8 },
-                        { mandal: "Bhainsa", count: 6 },
-                        { mandal: "Khanapur", count: 5 },
-                        { mandal: "Mudhole", count: 3 },
-                        { mandal: "Mamda", count: 2 },
-                        { mandal: "Basar", count: 4 },
-                        { mandal: "Kaddam", count: 2 }
-                      ]}
-                      margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                      <XAxis dataKey="mandal" stroke="#94a3b8" fontSize={11} />
-                      <YAxis stroke="#94a3b8" fontSize={11} />
-                      <Tooltip 
-                        contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155", borderRadius: "0.75rem", fontSize: "12px" }} 
-                      />
-                      <Bar dataKey="count" fill="#10b981" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-
-              {/* Department Resolution Share */}
-              <div className="lg:col-span-5 bg-slate-800/90 border border-slate-700/80 rounded-2xl p-5 shadow-xl">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h3 className="font-semibold text-white text-sm">Department Workload</h3>
-                    <p className="text-xs text-slate-400">Share of incoming civic grievances</p>
-                  </div>
-                </div>
-                <div className="h-64 w-full flex items-center justify-center">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={[
-                          { name: "Water (RWS)", value: 35 },
-                          { name: "Electricity (TSSPDCL)", value: 25 },
-                          { name: "Roads (R&B)", value: 20 },
-                          { name: "Sanitation", value: 15 },
-                          { name: "Others", value: 5 }
-                        ]}
-                        innerRadius={50}
-                        outerRadius={80}
-                        paddingAngle={4}
-                        dataKey="value"
-                      >
-                        <Cell fill="#10b981" />
-                        <Cell fill="#f59e0b" />
-                        <Cell fill="#3b82f6" />
-                        <Cell fill="#8b5cf6" />
-                        <Cell fill="#64748b" />
-                      </Pie>
-                      <Tooltip contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155", borderRadius: "0.75rem", fontSize: "12px" }} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-400">
-                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Water (35%)</span>
-                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Electricity (25%)</span>
-                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span> Roads (20%)</span>
-                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-purple-500"></span> Sanitation (15%)</span>
-                </div>
-              </div>
-            </div>
-
-            {/* AI District Insights & Early Warning Alerts */}
-            <div className="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-5 shadow-xl">
-              <div className="flex items-center gap-2 mb-3">
-                <Sparkles className="w-4 h-4 text-emerald-400" />
-                <h3 className="font-semibold text-white text-sm">Nirmal District AI Predictive Insights</h3>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="p-3.5 bg-slate-900/90 border border-amber-500/30 rounded-xl text-xs space-y-1">
-                  <div className="flex items-center gap-1.5 text-amber-400 font-semibold">
-                    <AlertTriangle className="w-3.5 h-3.5" /> High Pipeline Fracture Cluster
-                  </div>
-                  <p className="text-slate-300">
-                    3 drinking water pipeline complaints clustered along Gandhi Chowk to Mancherial Road within 48h. Suggests main feeder valve pressure anomaly.
-                  </p>
-                </div>
-                <div className="p-3.5 bg-slate-900/90 border border-emerald-500/30 rounded-xl text-xs space-y-1">
-                  <div className="flex items-center gap-1.5 text-emerald-400 font-semibold">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Quickest Redressal Mandal
-                  </div>
-                  <p className="text-slate-300">
-                    Khanapur Mandal logged an average turnaround time of 19.4 hours for R&B pothole complaints this week, 32% faster than district benchmark.
-                  </p>
-                </div>
-                <div className="p-3.5 bg-slate-900/90 border border-blue-500/30 rounded-xl text-xs space-y-1">
-                  <div className="flex items-center gap-1.5 text-blue-400 font-semibold">
-                    <Layers className="w-3.5 h-3.5" /> Seasonal Monsoonal Pre-alert
-                  </div>
-                  <p className="text-slate-300">
-                    Kaddam river tail-end drainage complaints historically surge by 40% next week. Pre-positioning 2 excavator squads at Mamda and Khanapur recommended.
-                  </p>
-                </div>
-              </div>
-            </div>
           </div>
-        )}
-      </main>
 
-      {/* ============================================================== */}
-      {/* MODAL 1: FIELD WORKER EVIDENCE UPLOAD MODAL                    */}
-      {/* ============================================================== */}
-      {workerModalGrievance && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-800 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-700 pb-3">
-              <h3 className="font-bold text-white text-base">Submit Work Completion Proof</h3>
-              <button 
-                onClick={() => setWorkerModalGrievance(null)}
-                className="text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="text-xs text-slate-300 space-y-1">
-              <p><strong className="text-slate-200">Grievance:</strong> {workerModalGrievance.title}</p>
-              <p><strong className="text-slate-200">Location:</strong> {workerModalGrievance.village}, {workerModalGrievance.mandal}</p>
-            </div>
-
-            {/* Upload After Photo */}
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                Upload Resolved Work Site Photo (Evidence) *
-              </label>
-              <label className="cursor-pointer bg-slate-900 hover:bg-slate-750 border border-dashed border-slate-600 rounded-xl p-4 flex flex-col items-center justify-center gap-2 text-xs text-slate-300 hover:text-white transition">
-                <Upload className="w-6 h-6 text-emerald-400" />
-                <span>Click to attach photo of completed repair</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      const reader = new FileReader();
-                      reader.onloadend = () => setWorkerAfterPhoto(reader.result);
-                      reader.readAsDataURL(file);
-                    }
-                  }}
-                />
-              </label>
-              {workerAfterPhoto && (
-                <div className="mt-2 h-28 rounded-xl overflow-hidden border border-emerald-500">
-                  <img src={workerAfterPhoto} alt="After work" className="w-full h-full object-cover" />
-                </div>
-              )}
-            </div>
-
-            {/* Work Notes */}
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                Work Action Notes / Parts Replaced *
-              </label>
-              <textarea
-                rows={3}
-                required
-                placeholder="e.g., Repaired 63mm PVC pipeline joint, tested water flow with normal pressure, no leakages found."
-                value={workerWorkNotes}
-                onChange={(e) => setWorkerWorkNotes(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-
-            <div className="flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setWorkerModalGrievance(null)}
-                className="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-200 py-2.5 rounded-xl text-xs font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setGrievances(prev => prev.map(item => {
-                    if (item.id === workerModalGrievance.id) {
-                      return {
-                        ...item,
-                        status: "Pending Verification",
-                        workerNotes: workerWorkNotes || "Field repair completed as per departmental standard.",
-                        afterPhoto: workerAfterPhoto || "https://images.unsplash.com/photo-1544724569-5f546fd6f2b5?w=600&auto=format&fit=crop&q=80"
-                      };
-                    }
-                    return item;
-                  }));
-                  setWorkerModalGrievance(null);
-                }}
-                className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl text-xs font-semibold shadow-md shadow-emerald-600/30"
-              >
-                Submit for Officer Verification
-              </button>
-            </div>
-          </div>
+          <p className="relative text-xs text-blue-300/70">Collectorate Control Room: 1800-425-0011 • Emergency: 100 / 108</p>
         </div>
-      )}
 
-      {/* ============================================================== */}
-      {/* MODAL 2: OFFICER WORK VERIFICATION MODAL                       */}
-      {/* ============================================================== */}
-      {verifyModalGrievance && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-800 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-700 pb-3">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-emerald-400" />
-                <h3 className="font-bold text-white text-base">Officer Verification & Quality Audit</h3>
-              </div>
-              <button 
-                onClick={() => setVerifyModalGrievance(null)}
-                className="text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        {/* Right Form Panel */}
+        <div className="flex-1 flex items-center justify-center p-4 sm:p-8 bg-slate-50">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 p-6 sm:p-8">
+            <div className="flex lg:hidden items-center gap-2 text-blue-900 mb-4">
+              <Shield className="w-7 h-7 text-amber-500" />
+              <span className="text-xl font-bold">DISTRICT VOICE</span>
             </div>
 
-            <div>
-              <span className="font-mono text-xs text-emerald-400">{verifyModalGrievance.id}</span>
-              <h4 className="font-semibold text-white text-sm">{verifyModalGrievance.title}</h4>
-              <p className="text-xs text-slate-300 mt-1">{verifyModalGrievance.description}</p>
-            </div>
+            <h2 className="text-2xl font-bold text-slate-900">{isLogin ? 'Welcome back' : 'Create an account'}</h2>
+            <p className="text-sm text-slate-500 mt-1 mb-6">
+              {isLogin ? 'Sign in to access your role dashboard.' : 'Register as a Citizen, Officer, or Field Worker.'}
+            </p>
 
-            {/* Before vs After Photo Proof Comparison */}
-            <div>
-              <span className="text-xs font-semibold text-slate-300 block mb-2">
-                Evidence Comparison (Reported vs Resolved)
-              </span>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <span className="text-[10px] text-amber-400 font-medium">BEFORE (Citizen Photo)</span>
-                  <div className="h-36 rounded-xl overflow-hidden border border-slate-700 bg-slate-900">
-                    <img 
-                      src={verifyModalGrievance.beforePhoto || "https://images.unsplash.com/photo-1541888946425-d0fbb18f156b?w=600&auto=format&fit=crop&q=80"} 
-                      alt="Before" 
-                      className="w-full h-full object-cover" 
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <span className="text-[10px] text-emerald-400 font-medium">AFTER (Worker Proof)</span>
-                  <div className="h-36 rounded-xl overflow-hidden border border-emerald-500/50 bg-slate-900">
-                    <img 
-                      src={verifyModalGrievance.afterPhoto || "https://images.unsplash.com/photo-1544724569-5f546fd6f2b5?w=600&auto=format&fit=crop&q=80"} 
-                      alt="After" 
-                      className="w-full h-full object-cover" 
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Worker Remarks */}
-            <div className="bg-slate-900 p-3 rounded-xl border border-slate-700 text-xs">
-              <span className="text-slate-400 block text-[10px]">Worker Field Remarks ({verifyModalGrievance.assignedWorker}):</span>
-              <p className="text-slate-200 mt-0.5">{verifyModalGrievance.workerNotes || "Repairs executed per site specifications."}</p>
-            </div>
-
-            {/* Approval / Rejection Controls */}
-            <div className="flex gap-3 pt-2">
+            <div className="flex bg-slate-100 rounded-xl p-1 mb-5">
               <button
                 type="button"
-                onClick={() => {
-                  setGrievances(prev => prev.map(item => {
-                    if (item.id === verifyModalGrievance.id) {
-                      return {
-                        ...item,
-                        status: "In Progress",
-                        workerNotes: "Officer requested rework: Evidence insufficient or incomplete."
-                      };
-                    }
-                    return item;
-                  }));
-                  setVerifyModalGrievance(null);
-                }}
-                className="flex-1 bg-red-600/80 hover:bg-red-600 text-white py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                onClick={() => { setIsLogin(true); setAuthError(''); }}
+                className={`flex-1 py-2 text-sm font-semibold rounded-lg transition ${isLogin ? 'bg-white shadow text-blue-700' : 'text-slate-600'}`}
               >
-                <X className="w-4 h-4" /> Reject & Request Rework
+                Login
               </button>
-
               <button
                 type="button"
-                onClick={() => {
-                  setGrievances(prev => prev.map(item => {
-                    if (item.id === verifyModalGrievance.id) {
-                      return {
-                        ...item,
-                        status: "Resolved"
-                      };
-                    }
-                    return item;
-                  }));
-                  setVerifyModalGrievance(null);
-                }}
-                className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/30 transition"
+                onClick={() => { setIsLogin(false); setAuthError(''); }}
+                className={`flex-1 py-2 text-sm font-semibold rounded-lg transition ${!isLogin ? 'bg-white shadow text-blue-700' : 'text-slate-600'}`}
               >
-                <Check className="w-4 h-4" /> Approve & Mark Resolved
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ============================================================== */}
-      {/* MODAL 3: GRIEVANCE DETAIL VIEW                                 */}
-      {/* ============================================================== */}
-      {selectedGrievance && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-800 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-700 pb-3">
-              <div>
-                <span className="font-mono text-xs text-emerald-400 font-semibold">{selectedGrievance.id}</span>
-                <h3 className="font-bold text-white text-base">{selectedGrievance.title}</h3>
-              </div>
-              <button 
-                onClick={() => setSelectedGrievance(null)}
-                className="text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
+                Register
               </button>
             </div>
 
-            <p className="text-xs text-slate-300">{selectedGrievance.description}</p>
-
-            <div className="grid grid-cols-2 gap-2 text-xs text-slate-300 bg-slate-900/80 p-3 rounded-xl border border-slate-750">
-              <div>
-                <span className="text-slate-400 block text-[10px]">Mandal & Village:</span>
-                <span>{selectedGrievance.village}, {selectedGrievance.mandal}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[10px]">Department:</span>
-                <span>{selectedGrievance.category}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[10px]">Assigned Worker:</span>
-                <span>{selectedGrievance.assignedWorker}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[10px]">Current Status:</span>
-                <span className="font-semibold text-emerald-400">{selectedGrievance.status}</span>
-              </div>
-            </div>
-
-            {selectedGrievance.beforePhoto && (
-              <div>
-                <span className="text-[10px] text-slate-400 uppercase tracking-wider block mb-1">Site Evidence</span>
-                <div className="h-32 rounded-xl overflow-hidden border border-slate-700">
-                  <img src={selectedGrievance.beforePhoto} alt="Site" className="w-full h-full object-cover" />
-                </div>
+            {authError && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm p-3 rounded-xl mb-4 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{authError}</span>
               </div>
             )}
 
-            <button
-              onClick={() => setSelectedGrievance(null)}
-              className="w-full bg-slate-700 hover:bg-slate-600 text-white py-2 rounded-xl text-xs font-semibold"
+            <form onSubmit={handleAuth} noValidate className="space-y-3.5">
+              {!isLogin && (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+                    <input
+                      placeholder="Enter your full name"
+                      className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                      value={authForm.name}
+                      onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Mobile Number</label>
+                    <input
+                      placeholder="10-digit mobile (starts with 6-9)"
+                      maxLength={10}
+                      className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                      value={authForm.phone}
+                      onChange={(e) => setAuthForm({ ...authForm, phone: e.target.value.replace(/\D/g, '') })}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Role</label>
+                      <select
+                        className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                        value={authForm.role}
+                        onChange={(e) => setAuthForm({ ...authForm, role: e.target.value })}
+                      >
+                        <option value="CITIZEN">Citizen</option>
+                        <option value="OFFICER">Dept Officer</option>
+                        <option value="WORKER">Field Worker</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Mandal</label>
+                      <select
+                        className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                        value={authForm.mandal}
+                        onChange={(e) => setAuthForm({ ...authForm, mandal: e.target.value })}
+                      >
+                        {MANDALS.map((m) => <option key={m}>{m}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  {['OFFICER', 'WORKER'].includes(authForm.role) && (
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Department</label>
+                      <select
+                        className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                        value={authForm.department}
+                        onChange={(e) => setAuthForm({ ...authForm, department: e.target.value })}
+                      >
+                        {DEPARTMENTS.map((d) => <option key={d}>{d}</option>)}
+                      </select>
+                    </div>
+                  )}
+                </>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Email Address</label>
+                <input
+                  type="email"
+                  placeholder="you@example.com"
+                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  value={authForm.email}
+                  onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+                <input
+                  type="password"
+                  placeholder="Minimum 6 characters"
+                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  value={authForm.password}
+                  onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="w-full bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-semibold py-2.5 rounded-xl shadow-sm transition mt-2"
+              >
+                {authLoading ? 'Please wait...' : isLogin ? 'Sign In' : 'Create Account'}
+              </button>
+            </form>
+
+            <p className="mt-5 text-[11px] text-center text-slate-500">
+              Admin access is restricted to the 4 fixed district administrators (<span className="font-mono">admin1–admin4@nirmal.gov.in</span>).
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Navigation items by role
+  const navItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    ...(user.role === 'CITIZEN' ? [{ id: 'new', label: 'Submit Grievance', icon: FilePlus2 }] : []),
+    {
+      id: 'complaints',
+      label: user.role === 'CITIZEN' ? 'My Complaints' : user.role === 'WORKER' ? 'Assigned Tasks' : 'Grievance Queue',
+      icon: ListChecks,
+    },
+    ...(user.role === 'ADMIN' ? [{ id: 'analytics', label: 'District Analytics', icon: BarChart3 }] : []),
+  ];
+
+  const kpiCards = [
+    { label: user.role === 'WORKER' ? 'Assigned Tasks' : 'Total Grievances', value: user.role === 'ADMIN' && analytics ? analytics.total : roleStats.total, icon: ListChecks, color: 'text-blue-600 bg-blue-50 border-blue-200' },
+    { label: 'Pending Action', value: user.role === 'ADMIN' && analytics ? analytics.pending : roleStats.pending, icon: Clock, color: 'text-amber-600 bg-amber-50 border-amber-200' },
+    { label: 'In Progress', value: user.role === 'ADMIN' && analytics ? analytics.inProgress : roleStats.inProgress, icon: UserCheck, color: 'text-purple-600 bg-purple-50 border-purple-200' },
+    { label: 'Verified Closed', value: user.role === 'ADMIN' && analytics ? analytics.closed : roleStats.closed, icon: CheckCircle, color: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
+  ];
+
+  // Reusable Complaint Card
+  const renderComplaintCard = (c) => {
+    const statusInfo = STATUS_META[c.status] || { label: c.status, cls: 'bg-slate-100 text-slate-700 border-slate-200' };
+    return (
+      <div key={c.id} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition">
+        <div className="flex flex-wrap justify-between items-start gap-3">
+          <div className="space-y-1.5 flex-1 min-w-[240px]">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">{c.trackingId}</span>
+              <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${PRIORITY_META[c.priority] || PRIORITY_META.MEDIUM}`}>
+                {c.priority}
+              </span>
+              <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${statusInfo.cls}`}>
+                {statusInfo.label}
+              </span>
+            </div>
+            <h3 className="font-bold text-slate-900 text-base">{c.title}</h3>
+            <p className="text-sm text-slate-600 leading-relaxed">{c.description}</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 pt-1">
+              <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> {c.location}, {c.mandal}</span>
+              <span className="flex items-center gap-1"><Building2 className="w-3.5 h-3.5" /> {c.department}</span>
+              {c.worker && <span className="flex items-center gap-1 text-indigo-600 font-medium"><UserCheck className="w-3.5 h-3.5" /> {c.worker.name}</span>}
+            </div>
+          </div>
+        </div>
+
+        {(c.beforeImage || c.afterImage) && (
+          <div className="flex flex-wrap gap-4 mt-4 pt-4 border-t border-slate-100">
+            {c.beforeImage && (
+              <div>
+                <p className="text-[11px] font-semibold text-slate-500 mb-1 uppercase tracking-wide">Before Photo</p>
+                <a href={`${SERVER_URL}${c.beforeImage}`} target="_blank" rel="noreferrer" className="block group relative">
+                  <img src={`${SERVER_URL}${c.beforeImage}`} alt="Before" className="w-40 h-28 object-cover rounded-xl border border-slate-200 group-hover:opacity-90 transition" />
+                  <span className="absolute bottom-1.5 right-1.5 bg-slate-900/70 text-white text-[10px] px-1.5 py-0.5 rounded flex items-center gap-1"><Eye className="w-3 h-3" /> View</span>
+                </a>
+              </div>
+            )}
+            {c.afterImage && (
+              <div>
+                <p className="text-[11px] font-semibold text-emerald-600 mb-1 uppercase tracking-wide">After Proof</p>
+                <a href={`${SERVER_URL}${c.afterImage}`} target="_blank" rel="noreferrer" className="block group relative">
+                  <img src={`${SERVER_URL}${c.afterImage}`} alt="After proof" className="w-40 h-28 object-cover rounded-xl border border-emerald-200 group-hover:opacity-90 transition" />
+                  <span className="absolute bottom-1.5 right-1.5 bg-emerald-900/70 text-white text-[10px] px-1.5 py-0.5 rounded flex items-center gap-1"><Eye className="w-3 h-3" /> View</span>
+                </a>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Officer / Admin Assign */}
+        {['OFFICER', 'ADMIN'].includes(user.role) && c.status === 'PENDING' && (
+          <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+            <select
+              onChange={(e) => assignWorker(c.id, e.target.value)}
+              defaultValue=""
+              className="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-50 focus:ring-2 focus:ring-blue-500 outline-none"
             >
-              Close Details
+              <option value="" disabled>Assign Field Worker...</option>
+              {workers.map((w) => (
+                <option key={w.id} value={w.id}>{w.name} ({w.department})</option>
+              ))}
+            </select>
+            {workers.length === 0 && <span className="text-xs text-amber-600">No field workers registered in this department yet.</span>}
+          </div>
+        )}
+
+        {/* Worker Actions */}
+        {user.role === 'WORKER' && ['ASSIGNED', 'IN_PROGRESS'].includes(c.status) && (
+          <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
+            {c.status === 'ASSIGNED' && (
+              <button
+                onClick={() => updateProgress(c.id, 'IN_PROGRESS', 'Started field work')}
+                className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
+              >
+                Mark In Progress
+              </button>
+            )}
+            <label className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer flex items-center gap-1.5 transition">
+              <UploadCloud className="w-4 h-4" />
+              Upload After Proof & Complete
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => updateProgress(c.id, 'RESOLVED_PENDING_VERIFY', 'Work completed with proof', e.target.files[0])}
+              />
+            </label>
+          </div>
+        )}
+
+        {/* Officer / Admin Verify */}
+        {['OFFICER', 'ADMIN'].includes(user.role) && c.status === 'RESOLVED_PENDING_VERIFY' && (
+          <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
+            <button
+              onClick={() => verifyComplaint(c.id, 'VERIFIED_CLOSED', 'Evidence verified')}
+              className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
+            >
+              <CheckCircle className="w-4 h-4" /> Verify & Close
+            </button>
+            <button
+              onClick={() => verifyComplaint(c.id, 'REJECTED', 'Needs rework')}
+              className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
+            >
+              Reject
             </button>
           </div>
+        )}
+      </div>
+    );
+  };
+
+  // ==================== MAIN AUTHENTICATED SHELL ====================
+  return (
+    <div className="min-h-screen bg-slate-50 flex">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:w-64 bg-blue-950 text-white flex-col justify-between p-5 shrink-0">
+        <div>
+          <div className="flex items-center gap-2.5 mb-8">
+            <div className="p-2 bg-amber-400/20 rounded-xl">
+              <Shield className="w-6 h-6 text-amber-300" />
+            </div>
+            <div>
+              <h1 className="font-bold tracking-tight leading-tight">DISTRICT VOICE</h1>
+              <p className="text-[11px] text-blue-300">Nirmal District Portal</p>
+            </div>
+          </div>
+
+          <nav className="space-y-1.5">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${active ? 'bg-blue-600 text-white shadow' : 'text-blue-200 hover:bg-white/10'}`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="border-t border-white/10 pt-4 space-y-3">
+          <div className="bg-white/5 rounded-xl p-3">
+            <p className="text-sm font-semibold truncate">{user.name}</p>
+            <p className="text-[11px] text-amber-300 font-medium">{user.role}{user.department ? ` • ${user.department}` : ''}</p>
+          </div>
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center justify-center gap-2 bg-white/10 hover:bg-rose-600 text-white py-2 rounded-xl text-sm font-medium transition"
+          >
+            <LogOut className="w-4 h-4" /> Logout
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileMenu && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="w-64 bg-blue-950 text-white p-5 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between mb-6">
+                <span className="font-bold flex items-center gap-2"><Shield className="w-5 h-5 text-amber-300" /> DISTRICT VOICE</span>
+                <button onClick={() => setMobileMenu(false)}><X className="w-5 h-5" /></button>
+              </div>
+              <nav className="space-y-1.5">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => { setActiveTab(item.id); setMobileMenu(false); }}
+                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium ${activeTab === item.id ? 'bg-blue-600 text-white' : 'text-blue-200'}`}
+                    >
+                      <Icon className="w-4 h-4" /> {item.label}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+            <button onClick={handleLogout} className="flex items-center justify-center gap-2 bg-white/10 py-2 rounded-xl text-sm">
+              <LogOut className="w-4 h-4" /> Logout
+            </button>
+          </div>
+          <div className="flex-1 bg-slate-900/50" onClick={() => setMobileMenu(false)} />
         </div>
       )}
 
-      {/* ============================================================== */}
-      {/* FLOATING CONTEXT-AWARE CHATBOT: NIRMAL MITRA AI                */}
-      {/* ============================================================== */}
-      <div className="fixed bottom-5 right-5 z-40">
-        {isChatOpen ? (
-          <div className="bg-slate-800 border border-slate-700 rounded-2xl w-80 sm:w-96 shadow-2xl flex flex-col h-[460px] overflow-hidden">
-            {/* Chatbot Header */}
-            <div className="bg-emerald-600 p-3.5 flex items-center justify-between text-white">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center font-bold text-xs">
-                  <Sparkles className="w-4 h-4 text-emerald-100" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-xs leading-none">Nirmal Mitra AI</h4>
-                  <span className="text-[10px] text-emerald-100">District Grievance Assistant</span>
-                </div>
-              </div>
-              <button 
-                onClick={() => setIsChatOpen(false)}
-                className="text-emerald-100 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 flex items-center justify-between sticky top-0 z-30">
+          <div className="flex items-center gap-3">
+            <button onClick={() => setMobileMenu(true)} className="lg:hidden p-2 rounded-lg hover:bg-slate-100">
+              <Menu className="w-5 h-5 text-slate-700" />
+            </button>
+            <div>
+              <h2 className="font-bold text-slate-900 text-base sm:text-lg capitalize">
+                {navItems.find((n) => n.id === activeTab)?.label || 'Dashboard'}
+              </h2>
+              <p className="text-xs text-slate-500 hidden sm:block">Welcome, {user.name} ({user.role})</p>
             </div>
+          </div>
+          <button
+            onClick={() => setChatOpen(true)}
+            className="flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-xl text-xs font-semibold transition"
+          >
+            <Sparkles className="w-3.5 h-3.5" /> Nirmal Mitra AI
+          </button>
+        </header>
 
-            {/* Chatbot Messages */}
-            <div className="flex-1 p-3 overflow-y-auto space-y-2.5 text-xs bg-slate-900/60">
-              {chatMessages.map((msg, i) => (
-                <div
-                  key={i}
-                  className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}
-                >
-                  <div
-                    className={`max-w-[85%] rounded-2xl p-2.5 ${
-                      msg.sender === "user"
-                        ? "bg-emerald-600 text-white rounded-br-none"
-                        : "bg-slate-800 text-slate-200 border border-slate-700 rounded-bl-none"
-                    }`}
+        <main className="p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-6">
+          {toast && (
+            <div className="fixed top-20 right-5 z-50 bg-slate-900 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+              <CheckCircle className="w-4 h-4 text-emerald-400" /> {toast}
+            </div>
+          )}
+
+          {actionError && (
+            <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm p-3.5 rounded-xl flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{actionError}</span>
+            </div>
+          )}
+
+          {/* ==================== DASHBOARD TAB ==================== */}
+          {activeTab === 'dashboard' && (
+            <div className="space-y-6">
+              {/* Role-Aware KPI Grid */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {kpiCards.map((k) => {
+                  const Icon = k.icon;
+                  return (
+                    <div key={k.label} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex items-center justify-between">
+                      <div>
+                        <p className="text-xs font-medium text-slate-500">{k.label}</p>
+                        <p className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">{k.value}</p>
+                      </div>
+                      <div className={`p-3 rounded-xl border ${k.color}`}>
+                        <Icon className="w-5 h-5" />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Citizen Quick Call-to-Action */}
+              {user.role === 'CITIZEN' && (
+                <div className="bg-gradient-to-r from-blue-700 to-indigo-700 text-white rounded-2xl p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-lg font-bold">Spotted a civic issue in {user.mandal || 'Nirmal'}?</h3>
+                    <p className="text-sm text-blue-100 mt-1">Upload a photo, let AI auto-assign the right department, and track resolution step by step.</p>
+                  </div>
+                  <button
+                    onClick={() => setActiveTab('new')}
+                    className="bg-white text-blue-800 hover:bg-blue-50 font-semibold px-5 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shrink-0 shadow"
                   >
-                    <p className="whitespace-pre-line leading-relaxed">{msg.text}</p>
+                    <FilePlus2 className="w-4 h-4" /> Submit New Grievance
+                  </button>
+                </div>
+              )}
+
+              {/* Admin Charts */}
+              {user.role === 'ADMIN' && analytics && analytics.total > 0 && (
+                <div className="grid md:grid-cols-2 gap-5">
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm h-72">
+                    <h3 className="font-bold text-sm text-slate-800 mb-3">Complaints by Mandal</h3>
+                    <ResponsiveContainer width="100%" height="88%">
+                      <BarChart data={analytics.mandalData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                        <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                        <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                        <Tooltip />
+                        <Bar dataKey="count" fill="#2563eb" radius={[6, 6, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm h-72">
+                    <h3 className="font-bold text-sm text-slate-800 mb-3">Complaints by Department</h3>
+                    <ResponsiveContainer width="100%" height="88%">
+                      <PieChart>
+                        <Pie data={analytics.deptData} dataKey="value" nameKey="name" outerRadius={80} label>
+                          {analytics.deptData.map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
+                        </Pie>
+                        <Tooltip />
+                      </PieChart>
+                    </ResponsiveContainer>
                   </div>
                 </div>
+              )}
+
+              {/* Recent Activity */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-slate-900">Recent Grievances</h3>
+                  <button
+                    onClick={() => setActiveTab('complaints')}
+                    className="text-xs font-semibold text-blue-700 hover:underline flex items-center gap-0.5"
+                  >
+                    View all <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                {loadingData ? (
+                  <div className="bg-white rounded-2xl border p-8 text-center text-sm text-slate-500">Loading dashboard...</div>
+                ) : complaints.length === 0 ? (
+                  <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+                    <ListChecks className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+                    <p className="text-sm font-semibold text-slate-700">No complaints yet</p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {user.role === 'CITIZEN' ? 'Click "Submit New Grievance" above to report your first issue.' : 'New grievances will appear here automatically.'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">{complaints.slice(0, 3).map(renderComplaintCard)}</div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ==================== CITIZEN NEW GRIEVANCE TAB ==================== */}
+          {activeTab === 'new' && user.role === 'CITIZEN' && (
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-7 max-w-3xl">
+              <h3 className="text-lg font-bold text-slate-900">Register New Grievance</h3>
+              <p className="text-xs text-slate-500 mt-0.5 mb-5">Provide clear details and attach a photo so officers can act quickly.</p>
+
+              {msg.text && (
+                <div className={`mb-4 p-3.5 rounded-xl text-sm font-medium flex items-center gap-2 ${msg.type === 'error' ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'}`}>
+                  {msg.type === 'error' ? <AlertCircle className="w-4 h-4 shrink-0" /> : <CheckCircle className="w-4 h-4 shrink-0" />}
+                  <span>{msg.text}</span>
+                </div>
+              )}
+
+              <form onSubmit={submitComplaint} noValidate className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Complaint Title *</label>
+                  <input
+                    placeholder="e.g., Broken drinking water pipe near bus stand"
+                    className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    value={form.title}
+                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Detailed Description *</label>
+                  <textarea
+                    rows="4"
+                    placeholder="Explain what happened, how long it has been an issue, and who is affected..."
+                    className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    value={form.description}
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  />
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Mandal *</label>
+                    <select
+                      className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                      value={form.mandal}
+                      onChange={(e) => setForm({ ...form, mandal: e.target.value })}
+                    >
+                      {MANDALS.map((m) => <option key={m}>{m}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Landmark / Street *</label>
+                    <input
+                      placeholder="e.g., Opposite RGUKT Main Gate"
+                      className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                      value={form.location}
+                      onChange={(e) => setForm({ ...form, location: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                {/* UPGRADED DRAG & DROP PHOTO UPLOAD */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Evidence Photo (JPG, PNG, WEBP — max 5 MB)</label>
+                  {!photoPreview ? (
+                    <div
+                      onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                      onDragLeave={() => setIsDragging(false)}
+                      onDrop={(e) => { e.preventDefault(); setIsDragging(false); handlePhotoSelect(e.dataTransfer.files[0]); }}
+                      onClick={() => fileInputRef.current?.click()}
+                      className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition ${isDragging ? 'border-blue-500 bg-blue-50' : 'border-slate-300 hover:border-blue-400 hover:bg-slate-50'}`}
+                    >
+                      <UploadCloud className="w-9 h-9 text-blue-600 mx-auto mb-2" />
+                      <p className="text-sm font-semibold text-slate-700">Click to upload or drag & drop a photo</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Clear photos help field workers resolve your issue faster</p>
+                    </div>
+                  ) : (
+                    <div className="border border-slate-200 rounded-2xl p-3 bg-slate-50 flex items-center gap-4">
+                      <img src={photoPreview} alt="Preview" className="w-28 h-20 object-cover rounded-xl border border-slate-200 shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-slate-800 truncate">{photo?.name}</p>
+                        <p className="text-xs text-slate-500">{photo ? `${(photo.size / 1024).toFixed(0)} KB` : ''}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={clearPhoto}
+                        className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition"
+                        title="Remove photo"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => handlePhotoSelect(e.target.files[0])}
+                    className="hidden"
+                  />
+                </div>
+
+                {/* AI Check Button */}
+                <button
+                  type="button"
+                  onClick={checkAI}
+                  disabled={aiLoading}
+                  className="inline-flex items-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  {aiLoading ? 'Analyzing...' : 'AI Auto-Categorize & Duplicate Check'}
+                </button>
+
+                {aiResult && (
+                  <div className="bg-purple-50 border border-purple-200 p-4 rounded-xl text-sm space-y-1">
+                    <p className="text-purple-900"><b>AI Recommendation:</b> {aiResult.insight}</p>
+                    {aiResult.duplicates.length > 0 && (
+                      <p className="text-amber-700 text-xs pt-1">
+                        <b>Possible Duplicates:</b> {aiResult.duplicates.map((d) => `${d.trackingId} (${d.title})`).join(', ')}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div className="pt-2 flex flex-wrap gap-3">
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="flex-1 sm:flex-none bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-semibold px-6 py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-sm transition"
+                  >
+                    <Send className="w-4 h-4" /> {submitting ? 'Submitting...' : 'Submit Grievance'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* ==================== COMPLAINTS QUEUE TAB ==================== */}
+          {activeTab === 'complaints' && (
+            <div className="space-y-4">
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row gap-3">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    placeholder="Search by tracking ID, title, mandal, or department..."
+                    className="w-full border border-slate-300 rounded-xl pl-9 pr-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                  />
+                </div>
+                <select
+                  className="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <option value="ALL">All Statuses</option>
+                  {Object.entries(STATUS_META).map(([key, meta]) => (
+                    <option key={key} value={key}>{meta.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              {filteredComplaints.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
+                  No matching complaints found.
+                </div>
+              ) : (
+                <div className="space-y-4">{filteredComplaints.map(renderComplaintCard)}</div>
+              )}
+            </div>
+          )}
+
+          {/* ==================== ADMIN ANALYTICS TAB ==================== */}
+          {activeTab === 'analytics' && user.role === 'ADMIN' && (
+            <div className="space-y-5">
+              {analytics && analytics.total > 0 ? (
+                <div className="grid md:grid-cols-2 gap-5">
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm h-80">
+                    <h3 className="font-bold text-sm text-slate-800 mb-3">Complaints by Mandal</h3>
+                    <ResponsiveContainer width="100%" height="88%">
+                      <BarChart data={analytics.mandalData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                        <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                        <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                        <Tooltip />
+                        <Bar dataKey="count" fill="#2563eb" radius={[6, 6, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm h-80">
+                    <h3 className="font-bold text-sm text-slate-800 mb-3">Complaints by Department</h3>
+                    <ResponsiveContainer width="100%" height="88%">
+                      <PieChart>
+                        <Pie data={analytics.deptData} dataKey="value" nameKey="name" outerRadius={90} label>
+                          {analytics.deptData.map((_, i) => <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
+                        </Pie>
+                        <Tooltip />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center text-sm text-slate-500">
+                  Submit at least one complaint to populate district analytics charts.
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* ==================== FLOATING NIRMAL MITRA AI ==================== */}
+      <div className="fixed bottom-5 right-5 z-50">
+        {chatOpen ? (
+          <div className="w-[330px] sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+            <div className="bg-blue-950 text-white px-4 py-3 flex justify-between items-center">
+              <span className="font-semibold text-sm flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-amber-300" /> Nirmal Mitra AI
+              </span>
+              <button onClick={() => setChatOpen(false)} className="hover:bg-white/10 p-1 rounded-lg"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="h-72 p-3.5 overflow-y-auto space-y-2.5 text-xs bg-slate-50">
+              {chatLog.map((m, i) => (
+                <div
+                  key={i}
+                  className={`p-2.5 rounded-xl max-w-[85%] whitespace-pre-wrap leading-relaxed ${m.from === 'user' ? 'bg-blue-600 text-white ml-auto rounded-br-sm' : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm shadow-sm'}`}
+                >
+                  {m.text}
+                </div>
               ))}
+              {chatLoading && <div className="text-slate-400 italic text-xs">Thinking...</div>}
             </div>
-
-            {/* Quick Prompt Suggestions */}
-            <div className="p-2 bg-slate-800/90 border-t border-slate-700 flex gap-1.5 overflow-x-auto text-[10px]">
-              <button
-                onClick={() => setChatInput("Check status of NML-2026-0841")}
-                className="whitespace-nowrap bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded text-slate-300"
-              >
-                🔍 Check Status
-              </button>
-              <button
-                onClick={() => setChatInput("Nirmal Collectorate Helpline numbers?")}
-                className="whitespace-nowrap bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded text-slate-300"
-              >
-                📞 Helplines
-              </button>
-              <button
-                onClick={() => setChatInput("How to file water pipeline issue?")}
-                className="whitespace-nowrap bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded text-slate-300"
-              >
-                💧 Water Complaint
-              </button>
-            </div>
-
-            {/* Chat Input Bar */}
-            <div className="p-2.5 bg-slate-800 border-t border-slate-700 flex gap-2">
+            <form onSubmit={sendChat} className="p-2.5 border-t border-slate-200 bg-white flex gap-2">
               <input
-                type="text"
-                placeholder="Type your civic query..."
+                className="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-blue-500 outline-none"
+                placeholder="Ask in English or Telugu..."
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleSendChat()}
-                className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
               />
-              <button
-                onClick={handleSendChat}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white p-2 rounded-xl transition"
-              >
-                <Send className="w-3.5 h-3.5" />
-              </button>
-            </div>
+              <button className="bg-blue-700 hover:bg-blue-800 text-white px-3.5 rounded-xl text-xs font-semibold">Send</button>
+            </form>
           </div>
         ) : (
           <button
-            onClick={() => setIsChatOpen(true)}
-            className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 rounded-full shadow-2xl flex items-center gap-2 text-xs font-semibold border-2 border-emerald-400/40 hover:scale-105 transition"
+            onClick={() => setChatOpen(true)}
+            className="bg-blue-900 hover:bg-blue-800 text-white p-3.5 rounded-full shadow-xl transition"
+            title="Open Nirmal Mitra AI"
           >
-            <Sparkles className="w-4 h-4 animate-pulse" />
-            <span>Nirmal Mitra AI Assistant</span>
+            <MessageSquare className="w-5 h-5" />
           </button>
         )}
       </div>
-
-      {/* Minimal Footer */}
-      <footer className="border-t border-slate-800 bg-slate-950 py-3 text-center text-xs text-slate-500">
-        DISTRICT VOICE • Nirmal District Collectorate & RGUKT Basar Student Academic Prototype • Telangana
-      </footer>
     </div>
   );
 }
